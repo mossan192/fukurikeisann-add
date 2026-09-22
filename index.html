@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>複利運用シミュレーター</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&family=Courier+Prime:wght@400;700&family=Cinzel:wght@400;700&display=swap" rel="stylesheet" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <!--
+    ▼ SRI(Subresource Integrity)を有効にする手順 ※30秒で完了します
+    1. https://cdnjs.com/libraries/Chart.js/4.4.1 を開く
+    2. 一覧から「chart.umd.min.js」を探し、右側のコピーアイコン(</>マーク)をクリック
+       → integrity="sha512-xxxxx..." を含む<script>タグ一式がクリップボードにコピーされます
+    3. 下の<script>タグをコピーした内容にまるごと置き換える
+    (cdnjsが公式に生成した正しいハッシュ値のみを使用してください。適当な値を入れると
+     ブラウザがChart.jsの読み込みをブロックし、グラフが表示されなくなります)
+  -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #f5f7fa; color: #0d2045; font-family: 'Noto Serif JP', serif; min-height: 100vh; }
