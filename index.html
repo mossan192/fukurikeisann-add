@@ -3,17 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>複利運用シミュレーター</title>
+  <title>複利運用シミュレーター v2</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&family=Courier+Prime:wght@400;700&family=Cinzel:wght@400;700&display=swap" rel="stylesheet" />
-  <!--
-    ▼ SRI(Subresource Integrity)を有効にする手順 ※30秒で完了します
-    1. https://cdnjs.com/libraries/Chart.js/4.4.1 を開く
-    2. 一覧から「chart.umd.min.js」を探し、右側のコピーアイコン(</>マーク)をクリック
-       → integrity="sha512-xxxxx..." を含む<script>タグ一式がクリップボードにコピーされます
-    3. 下の<script>タグをコピーした内容にまるごと置き換える
-    (cdnjsが公式に生成した正しいハッシュ値のみを使用してください。適当な値を入れると
-     ブラウザがChart.jsの読み込みをブロックし、グラフが表示されなくなります)
-  -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,159 +25,183 @@
     header .sub { color: #3a5a9a; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 4px; font-family: 'Cinzel', serif; }
     header h1 { color: #0d2045; font-size: 26px; font-weight: 700; letter-spacing: 0.05em; font-family: 'Cinzel', serif; }
 
-    .main { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+    .main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    /* タブ */
+    .tabbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; align-items: flex-end; border-bottom: 2px solid rgba(13,32,69,0.12); }
+    .tab { display: flex; align-items: center; gap: 7px; padding: 10px 16px; font-size: 13px; font-weight: 700; font-family: inherit; color: #3a5a9a; background: #e8eef9; border: 1px solid rgba(13,32,69,0.12); border-bottom: none; border-radius: 8px 8px 0 0; cursor: pointer; max-width: 200px; }
+    .tab span.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab:hover { background: #dbe5f6; }
+    .tab.active { background: #fff; color: #0d2045; margin-bottom: -2px; border-bottom: 2px solid #fff; }
+    .tab .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .tab.add { background: transparent; border-style: dashed; color: #3a5a9a; }
+    .tab.add[disabled] { opacity: 0.35; cursor: not-allowed; }
+
     .layout { display: grid; grid-template-columns: 430px 1fr; gap: 24px; align-items: start; }
     @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
 
+    .fund-head { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .name-input { flex: 1; min-width: 140px; font-family: inherit; font-size: 15px; font-weight: 700; color: #0d2045; padding: 9px 12px; background: #f0f4fb; border: 1px solid rgba(13,32,69,0.18); border-radius: 8px; outline: none; }
+    .name-input:focus { border-color: #1a4494; background: #e8eef9; }
+    .btn { font-family: inherit; font-size: 12px; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(13,32,69,0.2); background: #fff; color: #0d2045; cursor: pointer; white-space: nowrap; }
+    .btn:hover { background: #f0f4fb; }
+    .btn.danger { color: #c0392b; border-color: rgba(192,57,43,0.4); }
+    .btn.danger:hover { background: #fdf0ee; }
+
     .input-field { margin-bottom: 12px; }
     .input-label { color: #3a5a9a; font-size: 11px; letter-spacing: 0.1em; margin-bottom: 5px; display: block; }
-    .input-wrap {
-      display: flex; align-items: stretch;
-      background: #f0f4fb;
-      border: 1px solid rgba(13,32,69,0.18);
-      border-radius: 8px; overflow: hidden;
-      transition: border-color 0.15s, background 0.15s;
-    }
+    .input-wrap { display: flex; align-items: stretch; background: #f0f4fb; border: 1px solid rgba(13,32,69,0.18); border-radius: 8px; overflow: hidden; transition: border-color 0.15s, background 0.15s; }
     .input-wrap:focus-within { border-color: #1a4494; background: #e8eef9; }
-    .num-input {
-      flex: 1; min-width: 0; width: 100%;
-      background: transparent; border: none; outline: none;
-      color: #0d2045; font-size: 26px; font-weight: 700;
-      font-family: 'Courier Prime', monospace;
-      padding: 10px 8px 10px 14px;
-      text-align: right;
-    }
+    .num-input { flex: 1; min-width: 0; width: 100%; background: transparent; border: none; outline: none; color: #0d2045; font-size: 26px; font-weight: 700; font-family: 'Courier Prime', monospace; padding: 10px 8px 10px 14px; text-align: right; }
     .num-input::placeholder { color: rgba(13,32,69,0.2); }
-    .num-input::-webkit-outer-spin-button,
-    .num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .num-input::-webkit-outer-spin-button, .num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .num-input[type=number] { -moz-appearance: textfield; }
-    .input-unit {
-      color: #3a5a9a; font-size: 14px; font-family: 'Noto Serif JP', serif;
-      padding: 0 14px; display: flex; align-items: center;
-      border-left: 1px solid rgba(13,32,69,0.1);
-      background: rgba(13,32,69,0.04); white-space: nowrap; flex-shrink: 0;
-    }
+    .input-unit { color: #3a5a9a; font-size: 14px; padding: 0 14px; display: flex; align-items: center; border-left: 1px solid rgba(13,32,69,0.1); background: rgba(13,32,69,0.04); white-space: nowrap; flex-shrink: 0; }
 
-    .check-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; background: rgba(13,32,69,0.04); border-radius: 8px; cursor: pointer; user-select: none; border: 1px solid rgba(13,32,69,0.2); }
+    .check-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: rgba(13,32,69,0.04); border-radius: 8px; cursor: pointer; user-select: none; border: 1px solid rgba(13,32,69,0.2); }
     .check-box { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid #1a4494; background: #1a4494; font-size: 12px; font-weight: 700; color: #fff; }
     .check-box.off { background: transparent; border-color: rgba(13,32,69,0.25); color: transparent; }
     .check-label { font-size: 12px; color: #0d2045; letter-spacing: 0.05em; }
 
-    /* 大型結果カード */
-    .result-hero {
-      background: linear-gradient(135deg, #0d2045 0%, #1a4494 100%);
-      color: #fff; border-radius: 12px; padding: 22px 24px; margin-bottom: 18px;
-      box-shadow: 0 4px 16px rgba(13,32,69,0.15);
-    }
+    .result-hero { background: linear-gradient(135deg, #0d2045 0%, #1a4494 100%); color: #fff; border-radius: 12px; padding: 22px 24px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(13,32,69,0.15); }
     .result-hero .r-label { font-size: 11px; letter-spacing: 0.15em; opacity: 0.7; margin-bottom: 8px; }
-    .result-hero .r-main { font-size: 22px; font-weight: 700; font-family: 'Courier Prime', monospace; line-height: 1.4; }
+    .result-hero .r-main { font-size: 22px; font-weight: 700; font-family: 'Courier Prime', 'Noto Serif JP', monospace; line-height: 1.4; }
     .result-hero .r-main .num { font-size: 30px; color: #ffdc7a; }
     .result-hero.depleted { background: linear-gradient(135deg, #5a1818 0%, #c0392b 100%); }
     .result-hero.surplus  { background: linear-gradient(135deg, #0d4a2a 0%, #1a7a3a 100%); }
 
     .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .summary-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+    @media (max-width: 560px) { .summary-grid.three { grid-template-columns: 1fr; } }
     .s-card { background: #f5f7fa; border-radius: 8px; padding: 12px 10px; text-align: center; border: 1px solid rgba(13,32,69,0.07); }
     .s-card.wide { grid-column: 1 / -1; }
     .s-label { color: #3a5a9a; font-size: 10px; letter-spacing: 0.08em; margin-bottom: 4px; }
-    .s-val { font-family: 'Courier Prime', monospace; font-weight: 700; font-size: 15px; }
+    .s-val { font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-weight: 700; font-size: 15px; }
 
-    .footer-note { text-align: center; color: rgba(13,32,69,0.35); font-size: 10px; margin-top: 28px; letter-spacing: 0.08em; }
+    /* 合計タブ */
+    .ctrl-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+    .ctrl-row .input-field { margin-bottom: 0; width: 220px; }
+    .ctrl-row .num-input { font-size: 22px; }
+    .seg { display: inline-flex; border: 1px solid rgba(13,32,69,0.2); border-radius: 8px; overflow: hidden; }
+    .seg button { font-family: inherit; font-size: 12px; padding: 10px 14px; border: none; background: #fff; color: #3a5a9a; cursor: pointer; border-right: 1px solid rgba(13,32,69,0.12); }
+    .seg button:last-child { border-right: none; }
+    .seg button.on { background: #1a4494; color: #fff; }
+
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 620px; }
+    th { color: #3a5a9a; font-weight: 400; letter-spacing: 0.06em; font-size: 11px; text-align: right; padding: 8px 10px; border-bottom: 2px solid rgba(13,32,69,0.15); white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    td { padding: 9px 10px; text-align: right; border-bottom: 1px solid rgba(13,32,69,0.07); font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-weight: 700; white-space: nowrap; }
+    td:first-child { font-family: 'Noto Serif JP', serif; }
+    td .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+    tr.total td { border-top: 2px solid rgba(13,32,69,0.25); border-bottom: none; background: #f5f7fa; }
+    .pos { color: #1a7a3a; } .neg { color: #c0392b; }
+    .muted { color: rgba(13,32,69,0.4); font-weight: 400; }
+
+    .chart-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 880px) { .chart-grid { grid-template-columns: 1fr; } }
+    .pie-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 880px) { .pie-grid { grid-template-columns: 1fr; } }
+    .pie-cell { background: #f5f7fa; border: 1px solid rgba(13,32,69,0.07); border-radius: 10px; padding: 14px 12px 10px; }
+    .pie-cap { text-align: center; font-size: 13px; font-weight: 700; color: #0d2045; }
+    .pie-sub { text-align: center; font-size: 11px; color: #3a5a9a; margin: 2px 0 10px; font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-weight: 700; }
+    .pie-box { position: relative; max-width: 360px; margin: 0 auto; }
+    .pie-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; margin-top: 16px; font-size: 12px; }
+    .pie-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .empty-note { text-align: center; color: rgba(13,32,69,0.4); font-size: 12px; padding: 40px 0; }
+
+    .footer-note { text-align: center; color: rgba(13,32,69,0.35); font-size: 10px; margin-top: 28px; letter-spacing: 0.08em; line-height: 1.8; }
+
+    /* PDFボタン */
+    .pdf-btn { margin-left: auto; align-self: center; margin-bottom: 6px; font-family: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: 1px solid #1a4494; background: #1a4494; color: #fff; cursor: pointer; white-space: nowrap; }
+    .pdf-btn:hover { background: #0d2045; }
+
+    /* 印刷用レポート（画面では非表示） */
+    #print-report { display: none; }
+    .rp { font-family: 'Noto Serif JP', serif; color: #0d2045; font-size: 9.5pt; line-height: 1.5; }
+    .rp h1 { font-size: 17pt; font-family: 'Noto Serif JP', serif; border-bottom: 3px solid #1a4494; padding-bottom: 6px; margin-bottom: 4px; }
+    .rp .rp-meta { font-size: 9pt; color: #3a5a9a; margin-bottom: 12px; display: flex; justify-content: space-between; }
+    .rp h2 { font-size: 11pt; margin: 14px 0 6px; padding-left: 8px; border-left: 4px solid #1a4494; }
+    .rp-kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .rp-kpi div { border: 1px solid rgba(13,32,69,0.2); border-radius: 6px; padding: 8px 6px; text-align: center; background: #f5f7fa; }
+    .rp-kpi div.hl { background: #0d2045; color: #fff; }
+    .rp-kpi small { display: block; font-size: 8pt; opacity: 0.75; margin-bottom: 2px; }
+    .rp-kpi b { font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-size: 12pt; }
+    .rp-pies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .rp-pies figure { border: 1px solid rgba(13,32,69,0.15); border-radius: 6px; padding: 6px; text-align: center; break-inside: avoid; }
+    .rp-pies figcaption { font-weight: 700; font-size: 9.5pt; }
+    .rp-pies .sub { font-size: 8.5pt; color: #3a5a9a; margin-bottom: 4px; font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-weight: 700; }
+    .rp-pies img { width: 100%; height: auto; display: block; }
+    .rp table { min-width: 0; width: 100%; font-size: 8.5pt; }
+    .rp th { font-size: 8pt; padding: 5px 5px; }
+    .rp td { padding: 5px 5px; }
+    .rp .rp-chart img { width: 100%; max-height: 105mm; object-fit: contain; display: block; }
+    .rp .rp-p2 { break-before: page; }
+    .rp .rp-note { font-size: 7.5pt; color: #6a7a9a; margin-top: 14px; line-height: 1.7; }
+    .rp .pie-legend { margin-top: 8px; font-size: 8.5pt; }
+    @page { size: A4 portrait; margin: 12mm; }
+    @media print {
+      html, body { background: #fff !important; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      header, .main { display: none !important; }
+      #print-report { display: block; }
+    }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 92vw; width: 520px; background: #0d2045; color: #fff; padding: 14px 18px; border-radius: 10px; font-size: 13px; line-height: 1.7; box-shadow: 0 6px 24px rgba(13,32,69,0.3); z-index: 999; }
+    @media print { .toast { display: none !important; } }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
 <header>
   <div style="max-width:1200px;margin:0 auto">
-    <p class="sub">Wealth Simulation</p>
-    <h1>複利運用<br>シミュレーター</h1>
+    <p class="sub">Wealth Simulation v2</p>
+    <h1>複利運用シミュレーター</h1>
   </div>
 </header>
 
 <div class="main">
-  <div class="layout">
+  <div class="tabbar" id="tabbar"></div>
 
-    <!-- Left: 入力 -->
+  <!-- ═══ ファンド別ビュー ═══ -->
+  <div id="view-fund" class="layout">
     <div>
-      <!-- 資産形成期 -->
+      <div class="card" style="padding:18px 22px;margin-bottom:16px">
+        <div class="fund-head">
+          <input class="name-input" type="text" id="fund-name" maxlength="20" placeholder="ファンド名" />
+          <button class="btn" id="btn-dup" title="このファンドを複製">複製</button>
+          <button class="btn danger" id="btn-del">削除</button>
+        </div>
+      </div>
+
       <div class="card" style="padding:22px 22px;margin-bottom:16px">
         <p class="phase-title phase-1"><span class="phase-dot"></span>① 資産形成期</p>
-
-        <div class="input-field">
-          <label class="input-label">初期投資額</label>
-          <div class="input-wrap">
-            <input class="num-input" type="text" id="in-principal" inputmode="numeric" placeholder="0" />
-            <span class="input-unit">円</span>
-          </div>
-        </div>
-
-        <div class="input-field">
-          <label class="input-label">毎月の積立額</label>
-          <div class="input-wrap">
-            <input class="num-input" type="text" id="in-monthly" inputmode="numeric" placeholder="0" />
-            <span class="input-unit">円</span>
-          </div>
-        </div>
-
-        <div class="input-field">
-          <label class="input-label">年利回り</label>
-          <div class="input-wrap">
-            <input class="num-input" type="number" id="in-rate1" min="0" max="100" step="0.1" placeholder="0" />
-            <span class="input-unit">%</span>
-          </div>
-        </div>
-
-        <div class="input-field">
-          <label class="input-label">積立期間</label>
-          <div class="input-wrap">
-            <input class="num-input" type="number" id="in-years1" min="0" max="100" step="1" placeholder="0" />
-            <span class="input-unit">年</span>
-          </div>
-        </div>
+        <div class="input-field"><label class="input-label">初期投資額</label>
+          <div class="input-wrap"><input class="num-input" type="text" id="in-principal" inputmode="numeric" placeholder="0" /><span class="input-unit">円</span></div></div>
+        <div class="input-field"><label class="input-label">毎月の積立額</label>
+          <div class="input-wrap"><input class="num-input" type="text" id="in-monthly" inputmode="numeric" placeholder="0" /><span class="input-unit">円</span></div></div>
+        <div class="input-field"><label class="input-label">年利回り</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-rate1" min="0" max="100" step="0.1" placeholder="0" /><span class="input-unit">%</span></div></div>
+        <div class="input-field"><label class="input-label">積立期間</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-years1" min="0" max="100" step="1" placeholder="0" /><span class="input-unit">年</span></div></div>
       </div>
 
-      <!-- 資産運用期 -->
       <div class="card" style="padding:22px 22px;margin-bottom:16px">
         <p class="phase-title phase-2"><span class="phase-dot"></span>② 資産運用期（据置）</p>
-
-        <div class="input-field">
-          <label class="input-label">年利回り</label>
-          <div class="input-wrap">
-            <input class="num-input" type="number" id="in-rate2" min="0" max="100" step="0.1" placeholder="0" />
-            <span class="input-unit">%</span>
-          </div>
-        </div>
-
-        <div class="input-field">
-          <label class="input-label">運用期間</label>
-          <div class="input-wrap">
-            <input class="num-input" type="number" id="in-years2" min="0" max="100" step="1" placeholder="0" />
-            <span class="input-unit">年</span>
-          </div>
-        </div>
+        <div class="input-field"><label class="input-label">年利回り</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-rate2" min="0" max="100" step="0.1" placeholder="0" /><span class="input-unit">%</span></div></div>
+        <div class="input-field"><label class="input-label">運用期間</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-years2" min="0" max="100" step="1" placeholder="0" /><span class="input-unit">年</span></div></div>
       </div>
 
-      <!-- 資産取り崩し期 -->
       <div class="card" style="padding:22px 22px;margin-bottom:16px">
         <p class="phase-title phase-3"><span class="phase-dot"></span>③ 資産取り崩し期</p>
-
-        <div class="input-field">
-          <label class="input-label">年利回り</label>
-          <div class="input-wrap">
-            <input class="num-input" type="number" id="in-rate3" min="0" max="100" step="0.1" placeholder="0" />
-            <span class="input-unit">%</span>
-          </div>
-        </div>
-
-        <div class="input-field">
-          <label class="input-label">毎月の取崩し額</label>
-          <div class="input-wrap">
-            <input class="num-input" type="text" id="in-withdraw" inputmode="numeric" placeholder="0" />
-            <span class="input-unit">円</span>
-          </div>
-        </div>
+        <div class="input-field"><label class="input-label">年利回り</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-rate3" min="0" max="100" step="0.1" placeholder="0" /><span class="input-unit">%</span></div></div>
+        <div class="input-field"><label class="input-label">毎月の取崩し額</label>
+          <div class="input-wrap"><input class="num-input" type="text" id="in-withdraw" inputmode="numeric" placeholder="0" /><span class="input-unit">円</span></div></div>
       </div>
 
-      <!-- 税金 -->
       <div class="card" style="padding:14px 18px">
         <div class="check-row" id="tax-toggle">
           <div class="check-box" id="check-box">✓</div>
@@ -195,15 +210,12 @@
       </div>
     </div>
 
-    <!-- Right: 結果 -->
     <div>
-      <!-- 取崩し結果（ヒーローカード） -->
       <div class="result-hero" id="hero-card">
         <div class="r-label">取り崩しシミュレーション結果</div>
         <div class="r-main" id="hero-main">パラメーターを全て入力してください</div>
       </div>
 
-      <!-- 各フェーズ終了時の資産 -->
       <div class="card" style="padding:20px 22px;margin-bottom:18px">
         <p class="section-title">◆ 各フェーズ終了時の資産</p>
         <div class="summary-grid">
@@ -214,335 +226,648 @@
         </div>
       </div>
 
-      <!-- グラフ -->
       <div class="card" style="padding:22px 20px">
         <p class="section-title">◆ 資産推移グラフ</p>
-        <canvas id="myChart"></canvas>
+        <canvas id="fundChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 合計ビュー ═══ -->
+  <div id="view-total" class="hidden">
+    <div class="card" style="padding:20px 22px;margin-bottom:18px">
+      <div class="ctrl-row">
+        <div class="input-field">
+          <label class="input-label">確認する時点（運用開始から）</label>
+          <div class="input-wrap"><input class="num-input" type="number" id="in-target" min="0" max="200" step="1" placeholder="20" /><span class="input-unit">年後</span></div>
+        </div>
       </div>
     </div>
 
+    <div class="result-hero" id="t-hero">
+      <div class="r-label" id="t-hero-label">全ファンド合計</div>
+      <div class="r-main" id="t-hero-main">-</div>
+    </div>
+
+    <div class="card" style="padding:20px 22px;margin-bottom:18px">
+      <p class="section-title">◆ 合計サマリー</p>
+      <div class="summary-grid three">
+        <div class="s-card"><div class="s-label">総投資元本</div><div class="s-val" id="t-cost" style="color:#6a6a6a">-</div></div>
+        <div class="s-card"><div class="s-label">総運用益</div><div class="s-val" id="t-gain">-</div></div>
+        <div class="s-card"><div class="s-label">総取崩し額（累計）</div><div class="s-val" id="t-wd" style="color:#c0392b">-</div></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ファンド</th><th>投資元本</th><th>元本構成比</th><th>取崩し累計</th><th>資産残高</th><th>運用益</th><th>構成比</th></tr></thead>
+          <tbody id="t-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="padding:22px 20px;margin-bottom:18px">
+      <p class="section-title">◆ 総資産の推移（ファンド別積み上げ）</p>
+      <canvas id="totalChart"></canvas>
+    </div>
+
+    <div class="card" style="padding:22px 20px">
+      <p class="section-title">◆ ポートフォリオ（<span id="pie-year"></span>）</p>
+      <div class="pie-grid">
+        <div class="pie-cell"><p class="pie-cap">投資元本</p><p class="pie-sub" id="pie-sub-cost">-</p>
+          <div class="pie-box" id="box-cost"><canvas id="pieCost"></canvas></div><p class="empty-note hidden" id="empty-cost">表示できるデータがありません</p></div>
+        <div class="pie-cell"><p class="pie-cap">目標総資産額</p><p class="pie-sub" id="pie-sub-asset">-</p>
+          <div class="pie-box" id="box-asset"><canvas id="pieAsset"></canvas></div><p class="empty-note hidden" id="empty-asset">表示できるデータがありません</p></div>
+        <div class="pie-cell"><p class="pie-cap">運用益</p><p class="pie-sub" id="pie-sub-gain">-</p>
+          <div class="pie-box" id="box-gain"><canvas id="pieGain"></canvas></div><p class="empty-note hidden" id="empty-gain">表示できるデータがありません</p></div>
+      </div>
+      <div class="pie-legend" id="pie-legend"></div>
+    </div>
   </div>
-  <p class="footer-note">※ このシミュレーションは概算であり、実際の運用成果を保証するものではありません。税率は申告分離課税（20.315%）を運用益に適用。</p>
+
+  <p class="footer-note">※ このシミュレーションは概算であり、実際の運用成果を保証するものではありません。税率は申告分離課税（20.315%）を運用益に月次で適用。<br>
+  ※ 各ファンドは同時に運用を開始する前提です。期間設定が終わったファンドは、その時点の残高を据え置いて合計に含めます。<br>
+  ※ 総運用益 ＝ 資産残高 ＋ 取崩し累計 − 投資元本</p>
 </div>
 
-<script>
-// ─ State ─────────────────────────────
-const S = {
-  principal: null, monthly: null, rate1: null, years1: null,
-  rate2: null, years2: null,
-  rate3: null, withdraw: null,
-  tax: true
-};
-const TAX = 0.20315;
+<div id="print-report"></div>
 
-// ─ Format ────────────────────────────
+<script>
+// ─ 定数・状態 ─────────────────────────
+const TAX = 0.20315;
+const MAX_FUNDS = 8;
+const COLORS = ['#1a4494','#1a7a3a','#d68910','#c0392b','#7d3c98','#117a8b','#b03a74','#5d6d7e'];
+const STORE_KEY = 'compound-sim-v2';
+
+function newFund(n) {
+  return { name:'ファンド'+n, principal:null, monthly:null, rate1:null, years1:null,
+           rate2:null, years2:null, rate3:null, withdraw:null, tax:true };
+}
+const st = { funds:[newFund(1)], tab:0, target:20 };  // tab: -1 = 合計
+
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch(e) {} }
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (Array.isArray(d.funds) && d.funds.length) {
+      st.funds = d.funds.slice(0, MAX_FUNDS).map((f,i) => Object.assign(newFund(i+1), f));
+      st.tab = (d.tab >= -1 && d.tab < st.funds.length) ? d.tab : 0;
+      st.target = (typeof d.target === 'number') ? d.target : 20;
+    }
+  } catch(e) {}
+}
+const cur = () => st.funds[st.tab];
+
+// ─ フォーマット ───────────────────────
 function fy(v) {
-  const sign = v < 0 ? '-' : '';
-  v = Math.abs(v);
+  const sign = v < 0 ? '-' : ''; v = Math.abs(v);
   if (v >= 1e8) return sign + (v/1e8).toFixed(2)+'億円';
   if (v >= 1e4) return sign + Math.floor(v/1e4).toLocaleString()+'万円';
   return sign + Math.floor(v).toLocaleString()+'円';
 }
 function fyf(v) {
-  const sign = v < 0 ? '-' : '';
-  v = Math.abs(v);
-  if (v >= 1e8) { const o=Math.floor(v/1e8),m=Math.floor((v%1e8)/1e4); return sign + (m?o+'億'+m+'万円':o+'億円'); }
+  const sign = v < 0 ? '-' : ''; v = Math.abs(v);
+  if (v >= 1e8) { const o=Math.floor(v/1e8), m=Math.floor((v%1e8)/1e4); return sign + (m?o+'億'+m+'万円':o+'億円'); }
   if (v >= 1e4) return sign + Math.floor(v/1e4).toLocaleString()+'万円';
   return sign + Math.floor(v).toLocaleString()+'円';
 }
 
-// ─ Calc ──────────────────────────────
-// 各フェーズの入力完了判定
-function phase1Ready() {
-  // 初期投資額 or 毎月積立額のどちらか + 年率 + 積立期間
-  return (S.principal !== null || S.monthly !== null) && S.rate1 !== null && S.years1 !== null;
-}
-function phase2Ready() {
-  // ②は両方入力されたときのみ有効
-  return S.rate2 !== null && S.years2 !== null;
-}
-function phase3Ready() {
-  // ①が完了していて、③の項目が両方入力されていればOK（②は任意）
-  return phase1Ready() && S.rate3 !== null && S.withdraw !== null;
-}
+// ─ 計算 ───────────────────────────────
+function phase1Ready(F) { return (F.principal !== null || F.monthly !== null) && F.rate1 !== null && F.years1 !== null; }
+function phase2Ready(F) { return F.rate2 !== null && F.years2 !== null; }
+function phase3Ready(F) { return phase1Ready(F) && F.rate3 !== null && F.withdraw !== null; }
 
-function applyTax(prevBal, newBal) {
-  if (!S.tax) return newBal;
+function applyTax(F, prevBal, newBal) {
+  if (!F.tax) return newBal;
   const gain = newBal - prevBal;
-  if (gain > 0) return newBal - gain * TAX;
-  return newBal;
+  return gain > 0 ? newBal - gain * TAX : newBal;
 }
 
-// 月次でシミュレーション。実行するフェーズはreadyな所まで
-function simulate() {
-  const labels = [];
-  const balances = [];
-  const investedSeries = [];  // 累計投資元本の推移（取崩し期も最大値で固定）
-  const phaseLabels = [];
-  const p1Ready = phase1Ready();
-  const p2Ready = phase2Ready();
-  const p3Ready = phase3Ready();
+// 月次シミュレーション（配列のindex = 経過月数）
+function simulate(F) {
+  const p1 = phase1Ready(F), p2 = phase2Ready(F), p3 = phase3Ready(F);
+  const out = { ready:[p1,p2,p3], labels:[], balances:[], invested:[], withdrawn:[], phases:[] };
+  if (!p1) return out;
 
-  if (!p1Ready) return { ready:[false,false,false], labels:[], balances:[], investedSeries:[], phaseLabels:[] };
-
-  const principal = S.principal ?? 0;
-  const monthly   = S.monthly   ?? 0;
-  let bal = principal;
-  let invested = principal;
-  let totalMonths = 0;
-
-  labels.push(0); balances.push(bal); investedSeries.push(invested); phaseLabels.push(1);
-
-  // ① 形成期
-  const months1 = S.years1 * 12;
-  for (let m = 1; m <= months1; m++) {
-    const prev = bal;
-    bal = bal * (1 + S.rate1/100/12) + monthly;
-    bal = applyTax(prev + monthly, bal);
-    invested += monthly;
-    totalMonths++;
-    labels.push(totalMonths/12); balances.push(bal); investedSeries.push(invested); phaseLabels.push(1);
-  }
-  const balAfterPhase1 = bal;
-  const totalCost = invested;
-
-  let balAfterPhase2 = null;
-  let depletedMonths = null;
-  let phase3Months = 0;
-  let finalBal = null;
-
-  // ② 運用期（任意）
-  if (p2Ready) {
-    const months2 = S.years2 * 12;
-    for (let m = 1; m <= months2; m++) {
-      const prev = bal;
-      bal = bal * (1 + S.rate2/100/12);
-      bal = applyTax(prev, bal);
-      totalMonths++;
-      labels.push(totalMonths/12); balances.push(bal); investedSeries.push(invested); phaseLabels.push(2);
-    }
-    balAfterPhase2 = bal;
-  }
-
-  // ③ 取崩し期
-  if (p3Ready) {
-    const MAX_PHASE3 = 1200;
-    while (bal > 0 && phase3Months < MAX_PHASE3) {
-      const prev = bal;
-      bal = bal * (1 + S.rate3/100/12);
-      bal = applyTax(prev, bal);
-      bal -= S.withdraw;
-      phase3Months++;
-      totalMonths++;
-      labels.push(totalMonths/12); balances.push(Math.max(0, bal)); investedSeries.push(invested); phaseLabels.push(3);
-      if (bal <= 0) { depletedMonths = phase3Months; bal = 0; break; }
-    }
-    finalBal = bal;
-  }
-
-  return {
-    ready: [p1Ready, p2Ready, p3Ready],
-    labels, balances, investedSeries, phaseLabels,
-    balAfterPhase1, balAfterPhase2, finalBal,
-    depletedMonths, phase3Months, totalCost
+  let bal = F.principal ?? 0, inv = bal, wd = 0, months = 0;
+  const monthly = F.monthly ?? 0;
+  const push = ph => {
+    out.labels.push(months/12); out.balances.push(Math.max(0,bal));
+    out.invested.push(inv); out.withdrawn.push(wd); out.phases.push(ph);
   };
-}
+  push(1);
 
-// ─ Chart ─────────────────────────────
-const ctx = document.getElementById('myChart').getContext('2d');
-const chart = new Chart(ctx, {
-  type: 'line',
-  data: { labels:[], datasets:[
-    {label:'資産残高', data:[], borderColor:'#0d2045', backgroundColor:'rgba(13,32,69,0.08)', borderWidth:2.5, fill:true, pointRadius:0, tension:0.2,
-     segment: {
-       borderColor: ctx => {
-         // segmentのp0.parsed.xから判定（年単位）
-         // ここではdatasetIndexで色分けせず、別datasetで重ね描き
-       }
-     }
-    },
-  ]},
-  options: {
-    responsive:true, animation:false,
-    interaction:{mode:'index',intersect:false},
-    plugins:{
-      legend:{display:true, labels:{color:'#0d2045',font:{size:11},boxWidth:20, usePointStyle:true}},
-      tooltip:{
-        backgroundColor:'rgba(13,32,69,0.92)', borderColor:'rgba(13,32,69,0.3)', borderWidth:1,
-        titleColor:'#fff', bodyColor:'#e8eef9', padding:12,
-        callbacks:{
-          title: items => {
-            const yrs = parseFloat(items[0].label);
-            const y = Math.floor(yrs);
-            const m = Math.round((yrs - y) * 12);
-            return y + '年' + (m>0?m+'ヶ月':'') + '経過';
-          },
-          label: i => i.dataset.label + '：' + fyf(i.raw)
-        }
-      }
-    },
-    scales:{
-      x:{
-        type:'linear',
-        ticks:{color:'#3a5a9a',font:{size:11}, callback: v => v + '年'},
-        grid:{color:'rgba(13,32,69,0.06)'},
-        border:{color:'rgba(13,32,69,0.15)'}
-      },
-      y:{
-        ticks:{color:'#3a5a9a',font:{size:11},callback:fy},
-        grid:{color:'rgba(13,32,69,0.06)'},
-        border:{color:'rgba(13,32,69,0.15)'},
-        beginAtZero: true
-      }
-    }
+  for (let m = 1; m <= F.years1*12; m++) {
+    const prev = bal;
+    bal = bal * (1 + F.rate1/100/12) + monthly;
+    bal = applyTax(F, prev + monthly, bal);
+    inv += monthly; months++; push(1);
   }
-});
+  out.balAfterPhase1 = bal; out.totalCost = inv;
 
-// フェーズごとに色を変えるため、3つのデータセットに分割
-function rebuildChart(sim) {
-  // 各フェーズで別の系列を作成（境界点は共有してつなぐ）
-  const p1x = [], p1y = [], p2x = [], p2y = [], p3x = [], p3y = [];
-  for (let i = 0; i < sim.labels.length; i++) {
-    const ph = sim.phaseLabels[i];
-    if (ph === 1) { p1x.push(sim.labels[i]); p1y.push(sim.balances[i]); }
-    if (ph === 2) {
-      if (p2x.length === 0 && p1x.length > 0) { p2x.push(p1x[p1x.length-1]); p2y.push(p1y[p1y.length-1]); }
-      p2x.push(sim.labels[i]); p2y.push(sim.balances[i]);
+  if (p2) {
+    for (let m = 1; m <= F.years2*12; m++) {
+      const prev = bal;
+      bal = bal * (1 + F.rate2/100/12);
+      bal = applyTax(F, prev, bal);
+      months++; push(2);
     }
-    if (ph === 3) {
-      if (p3x.length === 0) {
-        if (p2x.length > 0) { p3x.push(p2x[p2x.length-1]); p3y.push(p2y[p2y.length-1]); }
-        else if (p1x.length > 0) { p3x.push(p1x[p1x.length-1]); p3y.push(p1y[p1y.length-1]); }
-      }
-      p3x.push(sim.labels[i]); p3y.push(sim.balances[i]);
-    }
+    out.balAfterPhase2 = bal;
   }
 
-  // 元本ラインのデータ（全期間通して）
-  const investedData = sim.labels.map((x, i) => ({ x, y: sim.investedSeries[i] }));
-
-  chart.data.datasets = [
-    { label:'投資元本', data: investedData, borderColor:'#6a6a6a', backgroundColor:'transparent', borderWidth:1.5, borderDash:[5,4], fill:false, pointRadius:0, tension:0 },
-    { label:'① 形成期', data: p1x.map((x,i)=>({x, y: p1y[i]})), borderColor:'#1a4494', backgroundColor:'rgba(26,68,148,0.08)', borderWidth:2.5, fill:true, pointRadius:0, tension:0.2 },
-    { label:'② 運用期', data: p2x.map((x,i)=>({x, y: p2y[i]})), borderColor:'#1a7a3a', backgroundColor:'rgba(26,122,58,0.08)', borderWidth:2.5, fill:true, pointRadius:0, tension:0.2 },
-    { label:'③ 取崩期', data: p3x.map((x,i)=>({x, y: p3y[i]})), borderColor:'#c0392b', backgroundColor:'rgba(192,57,43,0.08)', borderWidth:2.5, fill:true, pointRadius:0, tension:0.2 },
-  ];
-  chart.update();
-}
-
-// ─ Render ────────────────────────────
-function render() {
-  const sim = simulate();
-  const [p1, p2, p3] = sim.ready;
-  const hero = document.getElementById('hero-card');
-  const heroMain = document.getElementById('hero-main');
-
-  // ─ 各フェーズ結果カード ─
-  if (p1) {
-    document.getElementById('s-cost').textContent  = fyf(sim.totalCost);
-    document.getElementById('s-phase1').textContent = fyf(sim.balAfterPhase1);
-  } else {
-    document.getElementById('s-cost').textContent  = '-';
-    document.getElementById('s-phase1').textContent = '-';
-  }
-  document.getElementById('s-phase2').textContent = p2 ? fyf(sim.balAfterPhase2) : '-';
+  out.depletedMonths = null; out.finalBal = null;
   if (p3) {
-    document.getElementById('s-phase3').textContent = sim.depletedMonths !== null ? '0円（枯渇）' : fyf(sim.finalBal);
-  } else {
-    document.getElementById('s-phase3').textContent = '-';
-  }
-
-  // ─ ヒーローカード（取り崩しの最終結論） ─
-  if (p3) {
-    if (S.withdraw === 0) {
-      heroMain.innerHTML = '取り崩し額が0円のため、残高は減りません';
-      hero.className = 'result-hero surplus';
-    } else if (sim.depletedMonths !== null) {
-      const totalMonths = sim.depletedMonths;
-      const yrs = Math.floor(totalMonths / 12);
-      const mns = totalMonths % 12;
-      heroMain.innerHTML = '取り崩し開始から<br><span class="num">' + yrs + '年' + mns + 'ヶ月</span>後に残高0円になります';
-      hero.className = 'result-hero depleted';
-    } else {
-      heroMain.innerHTML = '取り崩し額が運用益を下回るため、<br><span class="num">100年以上</span>資産が持続します';
-      hero.className = 'result-hero surplus';
+    let n = 0;
+    while (bal > 0 && n < 1200) {
+      const prev = bal;
+      bal = bal * (1 + F.rate3/100/12);
+      bal = applyTax(F, prev, bal);
+      const w = Math.min(F.withdraw, bal);
+      bal -= w; wd += w; n++; months++;
+      push(3);
+      if (bal <= 0) { out.depletedMonths = n; bal = 0; break; }
     }
-  } else if (p2) {
-    heroMain.innerHTML = '② 運用期終了時の資産は<br><span class="num">' + fyf(sim.balAfterPhase2) + '</span>です';
-    hero.className = 'result-hero';
-  } else if (p1) {
-    heroMain.innerHTML = '① 形成期終了時の資産は<br><span class="num">' + fyf(sim.balAfterPhase1) + '</span>です';
-    hero.className = 'result-hero';
-  } else {
-    heroMain.innerHTML = '①の項目を入力してください<br><span style="font-size:13px;opacity:0.7">（初期投資額か毎月積立額のいずれか + 年率 + 積立期間）</span>';
-    hero.className = 'result-hero';
+    out.finalBal = bal;
+    out.phase3Months = n;
   }
-
-  // ─ グラフ ─
-  if (p1) {
-    rebuildChart(sim);
-  } else {
-    chart.data.datasets = [{ label:'資産残高', data:[], borderColor:'#0d2045' }];
-    chart.update();
-  }
+  return out;
 }
 
-// ─ 入力バインド ──────────────────────
-function bindNumber(id, key, opts={}) {
+// 指定月の値（期間終了後は最終値を据置）
+function at(sim, arr, month) {
+  if (!sim.ready[0] || !sim[arr].length) return 0;
+  return sim[arr][Math.min(month, sim[arr].length - 1)];
+}
+
+// ─ タブ描画 ───────────────────────────
+function renderTabs() {
+  const bar = document.getElementById('tabbar');
+  bar.innerHTML = '';
+  const mk = (label, active, color, onclick) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (active ? ' active' : '');
+    if (color) { const d = document.createElement('i'); d.className = 'dot'; d.style.background = color; b.appendChild(d); }
+    const s = document.createElement('span'); s.className = 'nm'; s.textContent = label; b.appendChild(s);
+    b.onclick = onclick; bar.appendChild(b); return b;
+  };
+  mk('📊 合計', st.tab === -1, null, () => switchTab(-1));
+  st.funds.forEach((f, i) => mk(f.name || ('ファンド'+(i+1)), st.tab === i, COLORS[i % COLORS.length], () => switchTab(i)));
+  const add = mk('＋ ファンド追加', false, null, addFund);
+  add.classList.add('add');
+  const pdf = document.createElement('button');
+  pdf.className = 'pdf-btn'; pdf.textContent = '📄 PDFで保存（A4）';
+  pdf.title = '結果をA4用紙にまとめて印刷 / PDF保存'; pdf.onclick = printReport;
+  bar.appendChild(pdf);
+  if (st.funds.length >= MAX_FUNDS) { add.disabled = true; add.setAttribute('disabled',''); add.title = '最大'+MAX_FUNDS+'本までです'; }
+}
+
+function switchTab(t) {
+  st.tab = t; save();
+  document.getElementById('view-fund').classList.toggle('hidden', t === -1);
+  document.getElementById('view-total').classList.toggle('hidden', t !== -1);
+  renderTabs();
+  if (t === -1) { loadTotalForm(); renderTotal(); }
+  else { loadForm(); renderFund(); }
+}
+
+function addFund() {
+  if (st.funds.length >= MAX_FUNDS) return;
+  st.funds.push(newFund(st.funds.length + 1));
+  switchTab(st.funds.length - 1);
+}
+
+// ─ ファンドフォーム ────────────────────
+const FIELDS = [
+  ['in-principal','principal','comma'], ['in-monthly','monthly','comma'], ['in-withdraw','withdraw','comma'],
+  ['in-rate1','rate1','num'], ['in-years1','years1','num'], ['in-rate2','rate2','num'],
+  ['in-years2','years2','num'], ['in-rate3','rate3','num']
+];
+function loadForm() {
+  const F = cur(); if (!F) return;
+  FIELDS.forEach(([id, key, type]) => {
+    const el = document.getElementById(id), v = F[key];
+    el.value = v === null ? '' : (type === 'comma' ? Math.floor(v).toLocaleString('ja-JP') : v);
+  });
+  document.getElementById('fund-name').value = F.name;
+  syncTaxBox();
+  document.getElementById('btn-del').style.display = st.funds.length > 1 ? '' : 'none';
+  document.getElementById('btn-dup').disabled = st.funds.length >= MAX_FUNDS;
+}
+function syncTaxBox() {
+  const F = cur(); if (!F) return;
+  const cb = document.getElementById('check-box');
+  cb.textContent = F.tax ? '✓' : '';
+  cb.className = 'check-box' + (F.tax ? '' : ' off');
+  document.getElementById('tax-toggle').style.borderColor = F.tax ? 'rgba(13,32,69,0.3)' : 'rgba(13,32,69,0.1)';
+}
+
+function bindNumber(id, key, opts) {
   const el = document.getElementById(id);
   function apply() {
     const v = parseFloat(el.value);
-    if (isNaN(v)) { S[key] = null; render(); return; }
-    let c = v;
-    if (opts.min !== undefined) c = Math.max(opts.min, c);
-    if (opts.max !== undefined) c = Math.min(opts.max, c);
-    S[key] = c;
-    el.value = c;
-    render();
+    if (isNaN(v)) { cur()[key] = null; save(); renderFund(); return; }
+    let c = Math.max(opts.min, Math.min(opts.max, v));
+    cur()[key] = c; el.value = c; save(); renderFund();
   }
   el.addEventListener('change', apply);
   el.addEventListener('keydown', e => { if (e.key === 'Enter') { apply(); el.blur(); } });
 }
-
-function bindComma(id, key, opts={}) {
+function bindComma(id, key) {
   const el = document.getElementById(id);
-  function fmt(v) { return v === null ? '' : Math.floor(v).toLocaleString('ja-JP'); }
+  const fmt = v => v === null ? '' : Math.floor(v).toLocaleString('ja-JP');
   function apply() {
     const raw = el.value.replace(/,/g, '');
-    if (raw === '') { S[key] = null; el.value = ''; render(); return; }
+    if (raw === '') { cur()[key] = null; el.value = ''; save(); renderFund(); return; }
     let v = parseFloat(raw);
-    if (isNaN(v)) { el.value = fmt(S[key]); return; }
-    if (opts.min !== undefined) v = Math.max(opts.min, v);
-    S[key] = v;
-    el.value = fmt(v);
-    render();
+    if (isNaN(v)) { el.value = fmt(cur()[key]); return; }
+    v = Math.max(0, v);
+    cur()[key] = v; el.value = fmt(v); save(); renderFund();
   }
-  el.addEventListener('focus', () => { el.value = S[key] === null ? '' : String(Math.floor(S[key])); });
+  el.addEventListener('focus', () => { const v = cur()[key]; el.value = v === null ? '' : String(Math.floor(v)); });
   el.addEventListener('blur', apply);
   el.addEventListener('keydown', e => { if (e.key === 'Enter') { apply(); el.blur(); } });
   el.addEventListener('input', () => { el.value = el.value.replace(/[^\d,]/g, ''); });
-  el.value = '';
 }
+bindComma('in-principal','principal'); bindComma('in-monthly','monthly'); bindComma('in-withdraw','withdraw');
+['rate1','rate2','rate3'].forEach(k => bindNumber('in-'+k, k, {min:0, max:100}));
+['years1','years2'].forEach(k => bindNumber('in-'+k, k, {min:0, max:100}));
 
-bindComma('in-principal', 'principal', {min:0});
-bindComma('in-monthly',   'monthly',   {min:0});
-bindNumber('in-rate1',  'rate1',  {min:0, max:100});
-bindNumber('in-years1', 'years1', {min:0, max:100});
-bindNumber('in-rate2',  'rate2',  {min:0, max:100});
-bindNumber('in-years2', 'years2', {min:0, max:100});
-bindNumber('in-rate3',  'rate3',  {min:0, max:100});
-bindComma('in-withdraw', 'withdraw', {min:0});
-
-document.getElementById('tax-toggle').addEventListener('click', () => {
-  S.tax = !S.tax;
-  const cb = document.getElementById('check-box');
-  cb.textContent = S.tax?'✓':'';
-  cb.className = 'check-box'+(S.tax?'':' off');
-  document.getElementById('tax-toggle').style.borderColor = S.tax?'rgba(13,32,69,0.3)':'rgba(13,32,69,0.1)';
-  render();
+document.getElementById('tax-toggle').addEventListener('click', () => { cur().tax = !cur().tax; syncTaxBox(); save(); renderFund(); });
+document.getElementById('fund-name').addEventListener('input', e => { cur().name = e.target.value; save(); renderTabs(); });
+document.getElementById('btn-dup').addEventListener('click', () => {
+  if (st.funds.length >= MAX_FUNDS) return;
+  const c = Object.assign({}, cur()); c.name = (c.name || 'ファンド') + ' (複製)';
+  st.funds.push(c); switchTab(st.funds.length - 1);
+});
+document.getElementById('btn-del').addEventListener('click', () => {
+  if (st.funds.length <= 1) return;
+  if (!confirm('「' + cur().name + '」を削除しますか？')) return;
+  st.funds.splice(st.tab, 1);
+  switchTab(Math.min(st.tab, st.funds.length - 1));
 });
 
-render();
+// ─ ファンド別グラフ ────────────────────
+const fundChart = new Chart(document.getElementById('fundChart').getContext('2d'), {
+  type: 'line', data: { datasets: [] },
+  options: {
+    responsive: true, animation: false, interaction: { mode:'index', intersect:false },
+    plugins: {
+      legend: { display:true, labels:{ color:'#0d2045', font:{size:11}, boxWidth:20, usePointStyle:true } },
+      tooltip: {
+        backgroundColor:'rgba(13,32,69,0.92)', titleColor:'#fff', bodyColor:'#e8eef9', padding:12,
+        callbacks: {
+          title: items => ytitle(items[0].parsed.x),
+          label: i => i.dataset.label + '：' + fyf(i.parsed.y)
+        }
+      }
+    },
+    scales: {
+      x: { type:'linear', ticks:{color:'#3a5a9a',font:{size:11},callback:v=>v+'年'}, grid:{color:'rgba(13,32,69,0.06)'} },
+      y: { ticks:{color:'#3a5a9a',font:{size:11},callback:fy}, grid:{color:'rgba(13,32,69,0.06)'}, beginAtZero:true }
+    }
+  }
+});
+function ytitle(yrs) {
+  const y = Math.floor(yrs + 1e-9), m = Math.round((yrs - y) * 12);
+  return y + '年' + (m > 0 ? m + 'ヶ月' : '') + '経過';
+}
+
+function rebuildFundChart(sim) {
+  const p = { 1:[], 2:[], 3:[] };
+  for (let i = 0; i < sim.labels.length; i++) {
+    const ph = sim.phases[i], pt = { x: sim.labels[i], y: sim.balances[i] };
+    // 境界点を前フェーズの最終点と共有して線をつなぐ
+    if (ph > 1 && p[ph].length === 0 && i > 0) p[ph].push({ x: sim.labels[i-1], y: sim.balances[i-1] });
+    p[ph].push(pt);
+  }
+  const inv = sim.labels.map((x, i) => ({ x, y: sim.invested[i] }));
+  const ds = (label, data, c, bg) => ({ label, data, borderColor:c, backgroundColor:bg, borderWidth:2.5, fill:true, pointRadius:0, tension:0.2 });
+  fundChart.data.datasets = [
+    { label:'投資元本', data: inv, borderColor:'#6a6a6a', backgroundColor:'transparent', borderWidth:1.5, borderDash:[5,4], fill:false, pointRadius:0, tension:0 },
+    ds('① 形成期', p[1], '#1a4494', 'rgba(26,68,148,0.08)'),
+    ds('② 運用期', p[2], '#1a7a3a', 'rgba(26,122,58,0.08)'),
+    ds('③ 取崩期', p[3], '#c0392b', 'rgba(192,57,43,0.08)')
+  ];
+  fundChart.update();
+}
+
+function renderFund() {
+  const F = cur(); if (!F) return;
+  const sim = simulate(F);
+  const [p1, p2, p3] = sim.ready;
+  const hero = document.getElementById('hero-card'), hm = document.getElementById('hero-main');
+  const $ = id => document.getElementById(id);
+
+  $('s-cost').textContent = p1 ? fyf(sim.totalCost) : '-';
+  $('s-phase1').textContent = p1 ? fyf(sim.balAfterPhase1) : '-';
+  $('s-phase2').textContent = p2 && p1 ? fyf(sim.balAfterPhase2) : '-';
+  $('s-phase3').textContent = p3 ? (sim.depletedMonths !== null ? '0円（枯渇）' : fyf(sim.finalBal)) : '-';
+
+  if (p3) {
+    if (F.withdraw === 0) { hm.innerHTML = '取り崩し額が0円のため、残高は減りません'; hero.className = 'result-hero surplus'; }
+    else if (sim.depletedMonths !== null) {
+      const y = Math.floor(sim.depletedMonths/12), m = sim.depletedMonths % 12;
+      hm.innerHTML = '取り崩し開始から<br><span class="num">' + y + '年' + m + 'ヶ月</span>後に残高0円になります';
+      hero.className = 'result-hero depleted';
+    } else {
+      hm.innerHTML = '取り崩し額が運用益を下回るため、<br><span class="num">100年以上</span>資産が持続します';
+      hero.className = 'result-hero surplus';
+    }
+  } else if (p2 && p1) { hm.innerHTML = '② 運用期終了時の資産は<br><span class="num">' + fyf(sim.balAfterPhase2) + '</span>です'; hero.className = 'result-hero'; }
+  else if (p1) { hm.innerHTML = '① 形成期終了時の資産は<br><span class="num">' + fyf(sim.balAfterPhase1) + '</span>です'; hero.className = 'result-hero'; }
+  else { hm.innerHTML = '①の項目を入力してください<br><span style="font-size:13px;opacity:0.7">（初期投資額か毎月積立額のいずれか + 年率 + 積立期間）</span>'; hero.className = 'result-hero'; }
+
+  if (p1) rebuildFundChart(sim); else { fundChart.data.datasets = []; fundChart.update(); }
+}
+
+// ─ 合計ビュー ─────────────────────────
+const totalChart = new Chart(document.getElementById('totalChart').getContext('2d'), {
+  type: 'line', data: { datasets: [] },
+  options: {
+    responsive: true, animation: false, interaction: { mode:'index', intersect:false },
+    plugins: {
+      legend: { display:true, labels:{ color:'#0d2045', font:{size:11}, boxWidth:20, usePointStyle:true } },
+      tooltip: {
+        backgroundColor:'rgba(13,32,69,0.92)', titleColor:'#fff', bodyColor:'#e8eef9', footerColor:'#ffdc7a', padding:12,
+        callbacks: {
+          title: items => ytitle(items[0].parsed.x),
+          label: i => i.dataset.label + '：' + fyf(i.parsed.y),
+          footer: items => '総資産：' + fyf(items.filter(i => i.dataset.stack !== 'cost').reduce((a, i) => a + i.parsed.y, 0))
+        }
+      }
+    },
+    scales: {
+      x: { type:'linear', ticks:{color:'#3a5a9a',font:{size:11},callback:v=>v+'年'}, grid:{color:'rgba(13,32,69,0.06)'} },
+      y: { stacked:true, ticks:{color:'#3a5a9a',font:{size:11},callback:fy}, grid:{color:'rgba(13,32,69,0.06)'}, beginAtZero:true }
+    }
+  }
+});
+
+// 円グラフ内に「名前＋構成比」を描画する自前プラグイン
+const sliceLabels = {
+  id: 'sliceLabels',
+  afterDatasetsDraw(chart) {
+    const data = chart.data.datasets[0].data, names = chart.data.labels;
+    const sum = data.reduce((a, b) => a + b, 0);
+    if (!sum) return;
+    const meta = chart.getDatasetMeta(0), ctx = chart.ctx;
+    const fs = Math.max(10, Math.min(13, chart.width / 26));
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 3;
+    meta.data.forEach((arc, i) => {
+      const pct = data[i] / sum * 100;
+      if (pct < 4) return;                                   // 小さすぎる扇形は凡例のみ
+      const ang = (arc.startAngle + arc.endAngle) / 2;
+      const single = data.length === 1;
+      const r = single ? 0 : arc.outerRadius * 0.62;
+      const x = arc.x + Math.cos(ang) * r, y = arc.y + Math.sin(ang) * r;
+      let nm = String(names[i]); if (nm.length > 7) nm = nm.slice(0, 6) + '…';
+      if (pct >= 10) {
+        ctx.font = '700 ' + fs + 'px "Noto Serif JP", sans-serif';
+        ctx.fillText(nm, x, y - fs * 0.6);
+        ctx.font = '700 ' + (fs + 1) + 'px "Courier Prime", monospace';
+        ctx.fillText(pct.toFixed(1) + '%', x, y + fs * 0.7);
+      } else {
+        ctx.font = '700 ' + (fs - 1) + 'px "Courier Prime", monospace';
+        ctx.fillText(pct.toFixed(1) + '%', x, y);
+      }
+    });
+    ctx.restore();
+  }
+};
+function makePie(id) {
+  return new Chart(document.getElementById(id).getContext('2d'), {
+    type: 'pie',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderColor:'#fff', borderWidth:2 }] },
+    options: {
+      responsive: true, animation: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor:'rgba(13,32,69,0.92)', padding:10,
+          callbacks: {
+            label: i => {
+              const sum = i.dataset.data.reduce((a, b) => a + b, 0);
+              return i.label + '：' + fyf(i.parsed) + '（' + (sum ? (i.parsed / sum * 100).toFixed(1) : 0) + '%）';
+            }
+          }
+        }
+      }
+    },
+    plugins: [sliceLabels]
+  });
+}
+const PIES = [
+  { key:'cost',  chart: makePie('pieCost'),  pick: r => r.cost },
+  { key:'asset', chart: makePie('pieAsset'), pick: r => r.bal },
+  { key:'gain',  chart: makePie('pieGain'),  pick: r => Math.max(0, r.gain) }
+];
+
+function loadTotalForm() {
+  document.getElementById('in-target').value = st.target;
+}
+document.getElementById('in-target').addEventListener('change', e => {
+  const v = parseFloat(e.target.value);
+  st.target = isNaN(v) ? 0 : Math.max(0, Math.min(200, v));
+  e.target.value = st.target; save(); renderTotal();
+});
+document.getElementById('in-target').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+function renderTotal() {
+  const sims = st.funds.map(simulate);
+  const tm = Math.round(st.target * 12);
+  const $ = id => document.getElementById(id);
+
+  // 目標時点の集計
+  const rows = st.funds.map((f, i) => {
+    const s = sims[i];
+    const bal = at(s, 'balances', tm), cost = at(s, 'invested', tm), wd = at(s, 'withdrawn', tm);
+    return { name: f.name || ('ファンド'+(i+1)), color: COLORS[i % COLORS.length], ready: s.ready[0], bal, cost, wd, gain: bal + wd - cost };
+  });
+  const T = rows.reduce((a, r) => ({ bal:a.bal+r.bal, cost:a.cost+r.cost, wd:a.wd+r.wd, gain:a.gain+r.gain }), { bal:0, cost:0, wd:0, gain:0 });
+  const anyReady = rows.some(r => r.ready);
+
+  // ヒーロー
+  const hero = $('t-hero');
+  $('t-hero-label').textContent = '全' + st.funds.length + 'ファンド合計';
+  if (!anyReady) {
+    $('t-hero-main').innerHTML = 'ファンドタブで①の項目を入力してください';
+    hero.className = 'result-hero';
+  } else {
+    $('t-hero-main').innerHTML = '運用開始から' + st.target + '年後の総資産は<br><span class="num">' + fyf(T.bal) + '</span>';
+    hero.className = 'result-hero' + (T.gain < 0 ? ' depleted' : '');
+  }
+
+  $('t-cost').textContent = anyReady ? fyf(T.cost) : '-';
+  const g = $('t-gain');
+  g.textContent = anyReady ? (T.gain >= 0 ? '+' : '') + fyf(T.gain) : '-';
+  g.className = 's-val ' + (T.gain >= 0 ? 'pos' : 'neg');
+  $('t-wd').textContent = anyReady ? fyf(T.wd) : '-';
+
+  // 表
+  const body = $('t-body'); body.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const share = T.bal > 0 ? (r.bal / T.bal * 100).toFixed(1) + '%' : '-';
+    const costShare = T.cost > 0 ? (r.cost / T.cost * 100).toFixed(1) + '%' : '-';
+    const c = (t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; return td; };
+    const nameTd = document.createElement('td');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = r.color;
+    nameTd.appendChild(dot); nameTd.appendChild(document.createTextNode(r.name));
+    tr.appendChild(nameTd);
+    if (!r.ready) { const td = c('未入力', 'muted'); td.colSpan = 6; tr.appendChild(td); }
+    else {
+      tr.appendChild(c(fyf(r.cost))); tr.appendChild(c(costShare)); tr.appendChild(c(fyf(r.wd)));
+      tr.appendChild(c(fyf(r.bal)));
+      tr.appendChild(c((r.gain >= 0 ? '+' : '') + fyf(r.gain), r.gain >= 0 ? 'pos' : 'neg'));
+      tr.appendChild(c(share));
+    }
+    body.appendChild(tr);
+  });
+  if (rows.length > 1) {
+    const tr = document.createElement('tr'); tr.className = 'total';
+    const c = (t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; return td; };
+    tr.appendChild(c('合計'));
+    tr.appendChild(c(fyf(T.cost))); tr.appendChild(c(T.cost > 0 ? '100%' : '-')); tr.appendChild(c(fyf(T.wd))); tr.appendChild(c(fyf(T.bal)));
+    tr.appendChild(c((T.gain >= 0 ? '+' : '') + fyf(T.gain), T.gain >= 0 ? 'pos' : 'neg'));
+    tr.appendChild(c(T.bal > 0 ? '100%' : '-'));
+    body.appendChild(tr);
+  }
+
+  // 積み上げ推移グラフ
+  const maxLen = Math.max(tm, ...sims.map(s => s.ready[0] ? s.labels.length - 1 : 0));
+  const xs = []; for (let m = 0; m <= maxLen; m++) xs.push(m / 12);
+  const datasets = st.funds.map((f, i) => {
+    const s = sims[i], col = COLORS[i % COLORS.length];
+    return {
+      label: f.name || ('ファンド'+(i+1)),
+      data: xs.map((x, m) => ({ x, y: at(s, 'balances', m) })),
+      borderColor: col, backgroundColor: col + '55', borderWidth: 1.5,
+      fill: i === 0 ? 'origin' : '-1', pointRadius: 0, tension: 0
+    };
+  });
+  datasets.push({
+    label: '総投資元本', stack: 'cost',
+    data: xs.map((x, m) => ({ x, y: sims.reduce((a, s) => a + at(s, 'invested', m), 0) })),
+    borderColor: '#6a6a6a', backgroundColor: 'transparent', borderWidth: 1.5, borderDash: [5,4], fill: false, pointRadius: 0, tension: 0
+  });
+  totalChart.data.datasets = anyReady ? datasets : [];
+  totalChart.update();
+
+  // 円グラフ（資産額・投資元本・運用益を同時表示）
+  $('pie-year').textContent = st.target + '年後';
+  const totals = { asset: T.bal, cost: T.cost, gain: T.gain };
+  PIES.forEach(P => {
+    const pr = rows.filter(r => r.ready && P.pick(r) > 0);
+    P.chart.data.labels = pr.map(r => r.name);
+    P.chart.data.datasets[0].data = pr.map(P.pick);
+    P.chart.data.datasets[0].backgroundColor = pr.map(r => r.color);
+    P.chart.update();
+    $('empty-' + P.key).classList.toggle('hidden', pr.length > 0);
+    $('box-' + P.key).classList.toggle('hidden', pr.length === 0);
+    $('pie-sub-' + P.key).textContent = anyReady ? (P.key === 'gain' && totals.gain >= 0 ? '+' : '') + fyf(totals[P.key]) : '-';
+  });
+  const lg = $('pie-legend'); lg.innerHTML = '';
+  rows.filter(r => r.ready).forEach(r => {
+    const sp = document.createElement('span');
+    const d = document.createElement('i'); d.style.background = r.color;
+    sp.appendChild(d); sp.appendChild(document.createTextNode(r.name)); lg.appendChild(sp);
+  });
+  setTimeout(() => { totalChart.resize(); PIES.forEach(P => P.chart.resize()); }, 0);
+}
+
+// ─ 入力欄：選択した瞬間に中身を全選択 ──────
+let justFocused = null;
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t.matches && t.matches('input.num-input, input.name-input')) {
+    justFocused = t;
+    setTimeout(() => { try { t.select(); } catch (_) {} }, 0);
+  }
+});
+document.addEventListener('mouseup', e => {
+  if (justFocused && e.target === justFocused) { e.preventDefault(); }
+  justFocused = null;
+});
+
+// ─ A4レポート生成 / PDF保存 ───────────────
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function preparePrint() {
+  const $ = id => document.getElementById(id);
+  const vt = $('view-total'), wasHidden = vt.classList.contains('hidden');
+  if (wasHidden) vt.classList.remove('hidden');       // 非表示だとグラフ画像が取れないため一時的に表示
+  renderTotal();
+  totalChart.resize(); PIES.forEach(P => P.chart.resize());
+
+  const imgTotal = totalChart.data.datasets.length ? totalChart.toBase64Image() : '';
+  const pieHtml = PIES.map((P, k) => {
+    const cap = ['投資元本', '目標総資産額', '運用益'][k];
+    const has = P.chart.data.datasets[0].data.length > 0;
+    return '<figure><figcaption>' + cap + '</figcaption><div class="sub">' + esc($('pie-sub-' + P.key).textContent) + '</div>' +
+      (has ? '<img src="' + P.chart.toBase64Image() + '" alt="' + cap + '">' : '<div class="muted" style="padding:30px 0">データなし</div>') + '</figure>';
+  }).join('');
+  const kpi = {
+    asset: $('pie-sub-asset').textContent, cost: $('t-cost').textContent,
+    gain: $('t-gain').textContent, wd: $('t-wd').textContent
+  };
+  const tableHtml = document.querySelector('#view-total table').outerHTML;
+  const legendHtml = $('pie-legend').innerHTML;
+  if (wasHidden) vt.classList.add('hidden');
+
+  const dash = v => (v === null || v === undefined) ? '-' : v;
+  const yen = v => (v === null || v === undefined) ? '-' : fyf(v);
+  const rate = (r, y) => (r === null ? '-' : r + '%') + (y === null ? '' : '・' + y + '年');
+  const sims = st.funds.map(simulate);
+  const cond = st.funds.map(f => '<tr><td>' + esc(f.name) + '</td><td>' + yen(f.principal) + '</td><td>' + yen(f.monthly) + '</td><td>' +
+    rate(f.rate1, f.years1) + '</td><td>' + rate(f.rate2, f.years2) + '</td><td>' +
+    (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyf(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr>').join('');
+  const res = st.funds.map((f, i) => {
+    const s = sims[i], [p1, p2, p3] = s.ready;
+    let r3 = '-';
+    if (p3) r3 = f.withdraw === 0 ? '減少なし' : (s.depletedMonths !== null ? Math.floor(s.depletedMonths / 12) + '年' + (s.depletedMonths % 12) + 'ヶ月で枯渇' : fyf(s.finalBal));
+    return '<tr><td>' + esc(f.name) + '</td><td>' + (p1 ? fyf(s.totalCost) : '-') + '</td><td>' + (p1 ? fyf(s.balAfterPhase1) : '-') +
+      '</td><td>' + (p1 && p2 ? fyf(s.balAfterPhase2) : '-') + '</td><td>' + r3 + '</td></tr>';
+  }).join('');
+  const date = new Date().toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric' });
+
+  $('print-report').innerHTML = '<div class="rp">' +
+    '<h1>複利運用シミュレーション結果</h1>' +
+    '<div class="rp-meta"><span>作成日：' + date + '</span><span>運用開始から ' + st.target + '年後 時点（' + st.funds.length + 'ファンド合計）</span></div>' +
+    '<div class="rp-kpi"><div class="hl"><small>目標総資産額</small><b>' + esc(kpi.asset) + '</b></div>' +
+    '<div><small>総投資元本</small><b>' + esc(kpi.cost) + '</b></div>' +
+    '<div><small>総運用益</small><b>' + esc(kpi.gain) + '</b></div>' +
+    '<div><small>総取崩し額（累計）</small><b>' + esc(kpi.wd) + '</b></div></div>' +
+    '<h2>ファンド別内訳</h2>' + tableHtml +
+    '<h2>ポートフォリオ</h2><div class="rp-pies">' + pieHtml + '</div><div class="pie-legend">' + legendHtml + '</div>' +
+    '<div class="rp-p2"><h2>総資産の推移（ファンド別積み上げ）</h2><div class="rp-chart">' + (imgTotal ? '<img src="' + imgTotal + '" alt="総資産の推移">' : '<p class="muted">データなし</p>') + '</div>' +
+    '<h2>入力条件</h2><table><thead><tr><th>ファンド</th><th>初期投資額</th><th>毎月積立額</th><th>①利回り・期間</th><th>②利回り・期間</th><th>③利回り・取崩し</th><th>税金</th></tr></thead><tbody>' + cond + '</tbody></table>' +
+    '<h2>各フェーズ終了時の資産</h2><table><thead><tr><th>ファンド</th><th>投資元本（累計）</th><th>①形成期終了</th><th>②運用期終了</th><th>③取崩し期（最終）</th></tr></thead><tbody>' + res + '</tbody></table>' +
+    '<p class="rp-note">※ このシミュレーションは概算であり、実際の運用成果を保証するものではありません。税率は申告分離課税（20.315%）を運用益に月次で適用。<br>' +
+    '※ 各ファンドは同時に運用を開始する前提です。期間設定が終わったファンドは、その時点の残高を据え置いて合計に含めます。<br>' +
+    '※ 総運用益 ＝ 資産残高 ＋ 取崩し累計 − 投資元本</p></div></div>';
+}
+let toastTimer = null;
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 9000);
+}
+let printFired = false;
+function printReport() {
+  if (!st.funds.some(f => phase1Ready(f))) { showToast('①の項目を入力したファンドがありません。入力してからPDFを作成してください。'); return; }
+  printFired = false;
+  preparePrint();
+  try { window.print(); } catch (e) {}   // 印刷ダイアログで「送信先：PDFに保存」を選ぶとPDFになります
+  // 印刷が始まらなかった場合（プレビュー画面など印刷が禁止された環境）は案内を出す
+  setTimeout(() => { if (!printFired) showToast('この画面では印刷が許可されていません。HTMLファイルをダウンロードし、Chrome・Edge・Safariなどのブラウザで直接開いてから、もう一度ボタンを押してください。'); }, 600);
+}
+window.addEventListener('beforeprint', () => { printFired = true; preparePrint(); });   // Ctrl+P / Cmd+P でも同じレポートが出力される
+
+// ─ 起動 ───────────────────────────────
+load();
+switchTab(st.tab);
 </script>
 </body>
 </html>
