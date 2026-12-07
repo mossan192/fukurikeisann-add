@@ -131,11 +131,10 @@
     .rp-pies figure { border: 1px solid rgba(13,32,69,0.15); border-radius: 6px; padding: 6px; text-align: center; break-inside: avoid; }
     .rp-pies figcaption { font-weight: 700; font-size: 9.5pt; }
     .rp-pies .sub { font-size: 8.5pt; color: #3a5a9a; margin-bottom: 4px; font-family: 'Courier Prime', 'Noto Serif JP', monospace; font-weight: 700; }
-    .rp-pies img { width: 100%; height: auto; display: block; }
+    .rp canvas { width: 100%; height: auto; display: block; }
     .rp table { min-width: 0; width: 100%; font-size: 8.5pt; }
     .rp th { font-size: 8pt; padding: 5px 5px; }
     .rp td { padding: 5px 5px; }
-    .rp .rp-chart img { width: 100%; max-height: 105mm; object-fit: contain; display: block; }
     .rp .rp-p2 { break-before: page; }
     .rp .rp-note { font-size: 7.5pt; color: #6a7a9a; margin-top: 14px; line-height: 1.7; }
     .rp .pie-legend { margin-top: 8px; font-size: 8.5pt; }
@@ -793,27 +792,55 @@ document.addEventListener('mouseup', e => {
 // ─ A4レポート生成 / PDF保存 ───────────────
 function esc(t) { return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+// 印刷専用：画面外のキャンバスにグラフを描き直す（画面上のグラフの表示状態やサイズに依存しない）
+function snapChart(cfg, w, h, dpr) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cfg.options = Object.assign({ responsive: false, animation: false, devicePixelRatio: dpr }, cfg.options);
+  const ch = new Chart(cv.getContext('2d'), cfg);
+  return { ch, cv };
+}
+
 function preparePrint() {
   const $ = id => document.getElementById(id);
-  const vt = $('view-total'), wasHidden = vt.classList.contains('hidden');
-  if (wasHidden) vt.classList.remove('hidden');       // 非表示だとグラフ画像が取れないため一時的に表示
-  renderTotal();
-  totalChart.resize(); PIES.forEach(P => P.chart.resize());
+  renderTotal();                                    // 最新の入力で集計を更新（非表示のタブでも計算は走る）
+  const snaps = [];
 
-  const imgTotal = totalChart.data.datasets.length ? totalChart.toBase64Image() : '';
   const pieHtml = PIES.map((P, k) => {
     const cap = ['投資元本', '目標総資産額', '運用益'][k];
-    const has = P.chart.data.datasets[0].data.length > 0;
+    const d = P.chart.data.datasets[0], has = d.data.length > 0;
+    if (has) {
+      snaps.push(Object.assign({ id: 'rpc-pie' + k }, snapChart({
+        type: 'pie',
+        data: { labels: P.chart.data.labels.slice(), datasets: [{ data: d.data.slice(), backgroundColor: d.backgroundColor.slice(), borderColor: '#fff', borderWidth: 2 }] },
+        options: { plugins: { legend: { display: false }, tooltip: { enabled: false } } },
+        plugins: [sliceLabels]
+      }, 300, 300, 3)));
+    }
     return '<figure><figcaption>' + cap + '</figcaption><div class="sub">' + esc($('pie-sub-' + P.key).textContent) + '</div>' +
-      (has ? '<img src="' + P.chart.toBase64Image() + '" alt="' + cap + '">' : '<div class="muted" style="padding:30px 0">データなし</div>') + '</figure>';
+      (has ? '<canvas id="rpc-pie' + k + '"></canvas>' : '<div class="muted" style="padding:30px 0">データなし</div>') + '</figure>';
   }).join('');
+
+  const hasTotal = totalChart.data.datasets.length > 0;
+  if (hasTotal) {
+    snaps.push(Object.assign({ id: 'rpc-total' }, snapChart({
+      type: 'line',
+      data: { datasets: totalChart.data.datasets.map(ds => Object.assign({}, ds, { data: ds.data.map(pt => ({ x: pt.x, y: pt.y })) })) },
+      options: {
+        plugins: { legend: { display: true, labels: { color: '#0d2045', font: { size: 11 }, boxWidth: 20, usePointStyle: true } }, tooltip: { enabled: false } },
+        scales: {
+          x: { type: 'linear', ticks: { color: '#3a5a9a', font: { size: 11 }, callback: v => v + '年' }, grid: { color: 'rgba(13,32,69,0.06)' } },
+          y: { stacked: true, ticks: { color: '#3a5a9a', font: { size: 11 }, callback: fy }, grid: { color: 'rgba(13,32,69,0.06)' }, beginAtZero: true }
+        }
+      }
+    }, 760, 380, 2)));
+  }
+
   const kpi = {
     asset: $('pie-sub-asset').textContent, cost: $('t-cost').textContent,
     gain: $('t-gain').textContent, wd: $('t-wd').textContent
   };
   const tableHtml = document.querySelector('#view-total table').outerHTML;
   const legendHtml = $('pie-legend').innerHTML;
-  if (wasHidden) vt.classList.add('hidden');
 
   const dash = v => (v === null || v === undefined) ? '-' : v;
   const yen = v => (v === null || v === undefined) ? '-' : fyf(v);
@@ -840,12 +867,19 @@ function preparePrint() {
     '<div><small>総取崩し額（累計）</small><b>' + esc(kpi.wd) + '</b></div></div>' +
     '<h2>ファンド別内訳</h2>' + tableHtml +
     '<h2>ポートフォリオ</h2><div class="rp-pies">' + pieHtml + '</div><div class="pie-legend">' + legendHtml + '</div>' +
-    '<div class="rp-p2"><h2>総資産の推移（ファンド別積み上げ）</h2><div class="rp-chart">' + (imgTotal ? '<img src="' + imgTotal + '" alt="総資産の推移">' : '<p class="muted">データなし</p>') + '</div>' +
+    '<div class="rp-p2"><h2>総資産の推移（ファンド別積み上げ）</h2><div class="rp-chart">' + (hasTotal ? '<canvas id="rpc-total"></canvas>' : '<p class="muted">データなし</p>') + '</div>' +
     '<h2>入力条件</h2><table><thead><tr><th>ファンド</th><th>初期投資額</th><th>毎月積立額</th><th>①利回り・期間</th><th>②利回り・期間</th><th>③利回り・取崩し</th><th>税金</th></tr></thead><tbody>' + cond + '</tbody></table>' +
     '<h2>各フェーズ終了時の資産</h2><table><thead><tr><th>ファンド</th><th>投資元本（累計）</th><th>①形成期終了</th><th>②運用期終了</th><th>③取崩し期（最終）</th></tr></thead><tbody>' + res + '</tbody></table>' +
     '<p class="rp-note">※ このシミュレーションは概算であり、実際の運用成果を保証するものではありません。税率は申告分離課税（20.315%）を運用益に月次で適用。<br>' +
     '※ 各ファンドは同時に運用を開始する前提です。期間設定が終わったファンドは、その時点の残高を据え置いて合計に含めます。<br>' +
     '※ 総運用益 ＝ 資産残高 ＋ 取崩し累計 − 投資元本</p></div></div>';
+
+  // キャンバスはその場で同期的に描画されるため、画像の読み込み待ちによる「印刷時に空白」が起きない
+  snaps.forEach(sn => {
+    const t = $(sn.id);
+    if (t) { t.width = sn.cv.width; t.height = sn.cv.height; t.getContext('2d').drawImage(sn.cv, 0, 0); }
+    sn.ch.destroy();
+  });
 }
 let toastTimer = null;
 function showToast(msg) {
