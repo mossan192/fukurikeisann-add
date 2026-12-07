@@ -113,7 +113,10 @@
     .footer-note { text-align: center; color: rgba(13,32,69,0.35); font-size: 10px; margin-top: 28px; letter-spacing: 0.08em; line-height: 1.8; }
 
     /* PDFボタン */
-    .pdf-btn { margin-left: auto; align-self: center; margin-bottom: 6px; font-family: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: 1px solid #1a4494; background: #1a4494; color: #fff; cursor: pointer; white-space: nowrap; }
+    .clr-btn { margin-left: auto; align-self: center; margin-bottom: 6px; font-family: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: 1px solid rgba(192,57,43,0.5); background: #fff; color: #c0392b; cursor: pointer; white-space: nowrap; }
+    .clr-btn:hover { background: #fdf0ee; }
+    .clr-btn.armed { background: #c0392b; color: #fff; border-color: #c0392b; }
+    .pdf-btn { margin-left: 8px; align-self: center; margin-bottom: 6px; font-family: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 8px; border: 1px solid #1a4494; background: #1a4494; color: #fff; cursor: pointer; white-space: nowrap; }
     .pdf-btn:hover { background: #0d2045; }
 
     /* 印刷用レポート（画面では非表示） */
@@ -413,11 +416,31 @@ function renderTabs() {
   st.funds.forEach((f, i) => mk(f.name || ('ファンド'+(i+1)), st.tab === i, COLORS[i % COLORS.length], () => switchTab(i)));
   const add = mk('＋ ファンド追加', false, null, addFund);
   add.classList.add('add');
+  const clr = document.createElement('button');
+  clr.className = 'clr-btn' + (clearArmed ? ' armed' : '');
+  clr.textContent = clearArmed ? '⚠ もう一度押すと全て消去' : '🗑 クリア';
+  clr.title = '入力内容をすべて初期状態に戻す'; clr.onclick = clearAll;
+  bar.appendChild(clr);
   const pdf = document.createElement('button');
   pdf.className = 'pdf-btn'; pdf.textContent = '📄 PDFで保存（A4）';
   pdf.title = '結果をA4用紙にまとめて印刷 / PDF保存'; pdf.onclick = printReport;
   bar.appendChild(pdf);
   if (st.funds.length >= MAX_FUNDS) { add.disabled = true; add.setAttribute('disabled',''); add.title = '最大'+MAX_FUNDS+'本までです'; }
+}
+
+// ─ 全クリア（2回押しで実行：誤操作防止） ─────
+let clearArmed = false, clearTimer = null;
+function clearAll() {
+  if (!clearArmed) {
+    clearArmed = true; renderTabs();
+    clearTimer = setTimeout(() => { clearArmed = false; renderTabs(); }, 4000);
+    return;
+  }
+  clearTimeout(clearTimer); clearArmed = false;
+  st.funds = [newFund(1)]; st.target = 20; st.tab = 0;
+  save();
+  switchTab(0);
+  showToast('入力内容をすべて初期状態に戻しました。');
 }
 
 function switchTab(t) {
