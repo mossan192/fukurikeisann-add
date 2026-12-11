@@ -339,6 +339,18 @@ function fyf(v) {
   return sign + Math.floor(v).toLocaleString()+'円';
 }
 
+// PDF用：取崩し金額は千円単位（万円で小数点第一位）まで表示
+function fyw(v) {
+  const sign = v < 0 ? '-' : ''; v = Math.abs(v);
+  const k = Math.floor(v / 1000);                 // 千円単位に切り捨て
+  const man = Math.floor(k / 10), dec = k % 10;   // 万円の整数部と小数第一位
+  if (man >= 10000) {
+    const o = Math.floor(man / 10000), m = man % 10000;
+    return sign + o + '億' + (m || dec ? m.toLocaleString() + '.' + dec + '万円' : '円');
+  }
+  return sign + man.toLocaleString() + '.' + dec + '万円';
+}
+
 // ─ 計算 ───────────────────────────────
 function phase1Ready(F) { return (F.principal !== null || F.monthly !== null) && F.rate1 !== null && F.years1 !== null; }
 function phase2Ready(F) { return F.rate2 !== null && F.years2 !== null; }
@@ -868,7 +880,7 @@ function buildFundPage(i, snaps, solo) {
       '<td>' + (f.principal === null ? '-' : fyf(f.principal)) + '</td><td>' + (f.monthly === null ? '-' : fyf(f.monthly)) + '</td><td>' +
       (f.rate1 === null ? '-' : f.rate1 + '%') + (f.years1 === null ? '' : '・' + f.years1 + '年') + '</td><td>' +
       (f.rate2 === null ? '-' : f.rate2 + '%') + (f.years2 === null ? '' : '・' + f.years2 + '年') + '</td><td>' +
-      (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyf(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr></tbody></table>' +
+      (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyw(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr></tbody></table>' +
       '</div>';
 }
 
@@ -927,11 +939,23 @@ function preparePrint() {
 
   const fundPages = st.funds.map((f, i) => buildFundPage(i, snaps, false)).join('');
 
+  // 取崩し額は千円単位で表示（PDF用）
+  const tmP = Math.round(st.target * 12);
+  const wdVals = st.funds.map((f, i) => at(simulate(f), 'withdrawn', tmP));
+  const wdTotal = wdVals.reduce((a, b) => a + b, 0);
+  const anyP1 = st.funds.some(f => phase1Ready(f));
   const kpi = {
     asset: $('pie-sub-asset').textContent, cost: $('t-cost').textContent,
-    gain: $('t-gain').textContent, wd: $('t-wd').textContent
+    gain: $('t-gain').textContent, wd: anyP1 ? fyw(wdTotal) : '-'
   };
-  const tableHtml = document.querySelector('#view-total table').outerHTML;
+  const tblEl = document.querySelector('#view-total table').cloneNode(true);
+  const trs = tblEl.querySelectorAll('tbody tr');
+  trs.forEach((tr, i) => {
+    if (tr.children.length <= 3) return;                       // 「未入力」行
+    const v = tr.classList.contains('total') ? wdTotal : wdVals[i];
+    tr.children[3].textContent = fyw(v);
+  });
+  const tableHtml = tblEl.outerHTML;
   const legendHtml = $('pie-legend').innerHTML;
 
   const dash = v => (v === null || v === undefined) ? '-' : v;
@@ -940,7 +964,7 @@ function preparePrint() {
   const sims = st.funds.map(simulate);
   const cond = st.funds.map(f => '<tr><td>' + esc(f.name) + '</td><td>' + yen(f.principal) + '</td><td>' + yen(f.monthly) + '</td><td>' +
     rate(f.rate1, f.years1) + '</td><td>' + rate(f.rate2, f.years2) + '</td><td>' +
-    (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyf(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr>').join('');
+    (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyw(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr>').join('');
   const res = st.funds.map((f, i) => {
     const s = sims[i], [p1, p2, p3] = s.ready;
     let r3 = '-';
