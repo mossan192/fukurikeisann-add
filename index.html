@@ -427,8 +427,8 @@ function renderTabs() {
   clr.title = '入力内容をすべて初期状態に戻す'; clr.onclick = clearAll;
   bar.appendChild(clr);
   const pdf = document.createElement('button');
-  pdf.className = 'pdf-btn'; pdf.textContent = '📄 PDFで保存（A4）';
-  pdf.title = '結果をA4用紙にまとめて印刷 / PDF保存'; pdf.onclick = printReport;
+  pdf.className = 'pdf-btn'; pdf.textContent = st.tab === -1 ? '📄 PDFで保存（全体・A4）' : '📄 このファンドをPDF保存（A4）';
+  pdf.title = st.tab === -1 ? '全ファンドの結果をA4用紙にまとめて印刷 / PDF保存' : '表示中のファンドだけをA4 1ページで印刷 / PDF保存'; pdf.onclick = printReport;
   bar.appendChild(pdf);
   if (st.funds.length >= MAX_FUNDS) { add.disabled = true; add.setAttribute('disabled',''); add.title = '最大'+MAX_FUNDS+'本までです'; }
 }
@@ -831,7 +831,66 @@ function snapChart(cfg, w, h, dpr) {
   return { ch, cv };
 }
 
+// ファンド別ページ（①が入力済みのファンドのみ）。solo=true は単独印刷用（改ページなし）
+function buildFundPage(i, snaps, solo) {
+  const f = st.funds[i], s = simulate(f), [p1, p2, p3] = s.ready;
+    if (!p1) return '';
+    snaps.push(Object.assign({ id: 'rpc-fund' + i }, snapChart({
+      type: 'line',
+      data: { datasets: buildFundDatasets(s) },
+      options: {
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: true, labels: { color: '#0d2045', font: { size: 11 }, boxWidth: 20, usePointStyle: true } }, tooltip: { enabled: false } },
+        scales: {
+          x: { type: 'linear', ticks: { color: '#3a5a9a', font: { size: 11 }, callback: v => v + '年' }, grid: { color: 'rgba(13,32,69,0.06)' } },
+          y: { ticks: { color: '#3a5a9a', font: { size: 11 }, callback: fy }, grid: { color: 'rgba(13,32,69,0.06)' }, beginAtZero: true }
+        }
+      }
+    }, 760, 380, 2)));
+    let heroCls = '', heroTxt = '';
+    if (p3) {
+      if (f.withdraw === 0) { heroCls = 'surplus'; heroTxt = '取り崩し額が0円のため、残高は減りません'; }
+      else if (s.depletedMonths !== null) { heroCls = 'depleted'; heroTxt = '取り崩し開始から ' + Math.floor(s.depletedMonths / 12) + '年' + (s.depletedMonths % 12) + 'ヶ月後に残高0円になります'; }
+      else { heroCls = 'surplus'; heroTxt = '取り崩し額が運用益を下回るため、100年以上資産が持続します'; }
+    } else if (p2) heroTxt = '② 運用期終了時の資産は ' + fyf(s.balAfterPhase2) + ' です';
+    else heroTxt = '① 形成期終了時の資産は ' + fyf(s.balAfterPhase1) + ' です';
+    const r3 = p3 ? (s.depletedMonths !== null ? '0円（枯渇）' : fyf(s.finalBal)) : '-';
+    const color = COLORS[i % COLORS.length];
+    return '<div class="' + (solo ? '' : 'rp-p2 ') + 'rp-fund">' +
+      '<h2 style="border-left-color:' + color + '">' + esc(f.name || ('ファンド' + (i + 1))) + '（ファンド別詳細）</h2>' +
+      '<div class="rp-hero ' + heroCls + '">' + esc(heroTxt) + '</div>' +
+      '<div class="rp-kpi"><div><small>投資元本（累計）</small><b>' + fyf(s.totalCost) + '</b></div>' +
+      '<div><small>① 形成期終了</small><b>' + fyf(s.balAfterPhase1) + '</b></div>' +
+      '<div><small>② 運用期終了</small><b>' + (p2 ? fyf(s.balAfterPhase2) : '-') + '</b></div>' +
+      '<div class="hl"><small>③ 取崩し期 残高（最終）</small><b>' + r3 + '</b></div></div>' +
+      '<h2>資産推移グラフ</h2><div class="rp-chart"><canvas id="rpc-fund' + i + '"></canvas></div>' +
+      '<h2>入力条件</h2><table><thead><tr><th>初期投資額</th><th>毎月積立額</th><th>①利回り・期間</th><th>②利回り・期間</th><th>③利回り・取崩し</th><th>税金</th></tr></thead><tbody><tr>' +
+      '<td>' + (f.principal === null ? '-' : fyf(f.principal)) + '</td><td>' + (f.monthly === null ? '-' : fyf(f.monthly)) + '</td><td>' +
+      (f.rate1 === null ? '-' : f.rate1 + '%') + (f.years1 === null ? '' : '・' + f.years1 + '年') + '</td><td>' +
+      (f.rate2 === null ? '-' : f.rate2 + '%') + (f.years2 === null ? '' : '・' + f.years2 + '年') + '</td><td>' +
+      (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyf(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr></tbody></table>' +
+      '</div>';
+}
+
+function preparePrintFund(idx) {
+  const snaps = [];
+  const f = st.funds[idx];
+  const date = new Date().toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric' });
+  const page = buildFundPage(idx, snaps, true);
+  document.getElementById('print-report').innerHTML = '<div class="rp">' +
+    '<h1>複利運用シミュレーション結果</h1>' +
+    '<div class="rp-meta"><span>作成日：' + date + '</span><span>ファンド別（' + esc(f.name || ('ファンド' + (idx + 1))) + '）</span></div>' +
+    page +
+    '<p class="rp-note">※ このシミュレーションは概算であり、実際の運用成果を保証するものではありません。税率は申告分離課税（20.315%）を運用益に月次で適用。</p></div>';
+  snaps.forEach(sn => {
+    const t = document.getElementById(sn.id);
+    if (t) { t.width = sn.cv.width; t.height = sn.cv.height; t.getContext('2d').drawImage(sn.cv, 0, 0); }
+    sn.ch.destroy();
+  });
+}
+
 function preparePrint() {
+  if (st.tab >= 0) { preparePrintFund(st.tab); return; }   // ファンドタブ：そのファンドだけ
   const $ = id => document.getElementById(id);
   renderTotal();                                    // 最新の入力で集計を更新（非表示のタブでも計算は走る）
   const snaps = [];
@@ -866,47 +925,7 @@ function preparePrint() {
     }, 760, 380, 2)));
   }
 
-  // ファンド別ページ（①が入力済みのファンドのみ）
-  const fundSims = st.funds.map(simulate);
-  const fundPages = st.funds.map((f, i) => {
-    const s = fundSims[i], [p1, p2, p3] = s.ready;
-    if (!p1) return '';
-    snaps.push(Object.assign({ id: 'rpc-fund' + i }, snapChart({
-      type: 'line',
-      data: { datasets: buildFundDatasets(s) },
-      options: {
-        interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: true, labels: { color: '#0d2045', font: { size: 11 }, boxWidth: 20, usePointStyle: true } }, tooltip: { enabled: false } },
-        scales: {
-          x: { type: 'linear', ticks: { color: '#3a5a9a', font: { size: 11 }, callback: v => v + '年' }, grid: { color: 'rgba(13,32,69,0.06)' } },
-          y: { ticks: { color: '#3a5a9a', font: { size: 11 }, callback: fy }, grid: { color: 'rgba(13,32,69,0.06)' }, beginAtZero: true }
-        }
-      }
-    }, 760, 380, 2)));
-    let heroCls = '', heroTxt = '';
-    if (p3) {
-      if (f.withdraw === 0) { heroCls = 'surplus'; heroTxt = '取り崩し額が0円のため、残高は減りません'; }
-      else if (s.depletedMonths !== null) { heroCls = 'depleted'; heroTxt = '取り崩し開始から ' + Math.floor(s.depletedMonths / 12) + '年' + (s.depletedMonths % 12) + 'ヶ月後に残高0円になります'; }
-      else { heroCls = 'surplus'; heroTxt = '取り崩し額が運用益を下回るため、100年以上資産が持続します'; }
-    } else if (p2) heroTxt = '② 運用期終了時の資産は ' + fyf(s.balAfterPhase2) + ' です';
-    else heroTxt = '① 形成期終了時の資産は ' + fyf(s.balAfterPhase1) + ' です';
-    const r3 = p3 ? (s.depletedMonths !== null ? '0円（枯渇）' : fyf(s.finalBal)) : '-';
-    const color = COLORS[i % COLORS.length];
-    return '<div class="rp-p2 rp-fund">' +
-      '<h2 style="border-left-color:' + color + '">' + esc(f.name || ('ファンド' + (i + 1))) + '（ファンド別詳細 ' + (i + 1) + '/' + st.funds.length + '）</h2>' +
-      '<div class="rp-hero ' + heroCls + '">' + esc(heroTxt) + '</div>' +
-      '<div class="rp-kpi"><div><small>投資元本（累計）</small><b>' + fyf(s.totalCost) + '</b></div>' +
-      '<div><small>① 形成期終了</small><b>' + fyf(s.balAfterPhase1) + '</b></div>' +
-      '<div><small>② 運用期終了</small><b>' + (p2 ? fyf(s.balAfterPhase2) : '-') + '</b></div>' +
-      '<div class="hl"><small>③ 取崩し期 残高（最終）</small><b>' + r3 + '</b></div></div>' +
-      '<h2>資産推移グラフ</h2><div class="rp-chart"><canvas id="rpc-fund' + i + '"></canvas></div>' +
-      '<h2>入力条件</h2><table><thead><tr><th>初期投資額</th><th>毎月積立額</th><th>①利回り・期間</th><th>②利回り・期間</th><th>③利回り・取崩し</th><th>税金</th></tr></thead><tbody><tr>' +
-      '<td>' + (f.principal === null ? '-' : fyf(f.principal)) + '</td><td>' + (f.monthly === null ? '-' : fyf(f.monthly)) + '</td><td>' +
-      (f.rate1 === null ? '-' : f.rate1 + '%') + (f.years1 === null ? '' : '・' + f.years1 + '年') + '</td><td>' +
-      (f.rate2 === null ? '-' : f.rate2 + '%') + (f.years2 === null ? '' : '・' + f.years2 + '年') + '</td><td>' +
-      (f.rate3 === null ? '-' : f.rate3 + '%') + (f.withdraw === null ? '' : '・' + fyf(f.withdraw) + '/月') + '</td><td>' + (f.tax ? '考慮' : 'なし') + '</td></tr></tbody></table>' +
-      '</div>';
-  }).join('');
+  const fundPages = st.funds.map((f, i) => buildFundPage(i, snaps, false)).join('');
 
   const kpi = {
     asset: $('pie-sub-asset').textContent, cost: $('t-cost').textContent,
@@ -963,6 +982,7 @@ function showToast(msg) {
 }
 let printFired = false;
 function printReport() {
+  if (st.tab >= 0 && !phase1Ready(cur())) { showToast('このファンドは①の項目が未入力です。入力してからPDFを作成してください。'); return; }
   if (!st.funds.some(f => phase1Ready(f))) { showToast('①の項目を入力したファンドがありません。入力してからPDFを作成してください。'); return; }
   printFired = false;
   preparePrint();
